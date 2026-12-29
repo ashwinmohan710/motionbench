@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan every problem with four planners
+        timeout-minutes: 25
+        run: docker run --rm -v "$PWD:/ws" ros:jazzy bash /ws/ros/race_in_ros.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: results, path: recordings/results.json }
+      - name: Keep the planned motions in the repository
+        if: github.event_name != 'pull_request'
+        run: |
+          if git ls-files --error-unmatch recordings/results.json >/dev/null 2>&1; then
+            git checkout -q recordings/results.json
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add recordings/results.json
+          git commit -m "Record the four planners on 60 problems"
+          git push

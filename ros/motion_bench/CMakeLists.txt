@@ -1,0 +1,12 @@
+cmake_minimum_required(VERSION 3.16)
+project(motion_bench CXX)
+set(CMAKE_CXX_STANDARD 17)
+find_package(ament_cmake REQUIRED)
+find_package(rclcpp REQUIRED)
+find_package(moveit_ros_planning_interface REQUIRED)
+add_executable(race src/race.cpp)
+target_link_libraries(race rclcpp::rclcpp moveit_ros_planning_interface::moveit_move_group_interface
+                      moveit_ros_planning_interface::moveit_planning_scene_interface)
+install(TARGETS race DESTINATION lib/${PROJECT_NAME})
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
+ament_package()
