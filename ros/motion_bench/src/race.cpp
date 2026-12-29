@@ -101,6 +101,10 @@ int main(int argc, char** argv) {
       moveit::core::RobotState start(arm.getRobotModel());
       start.setToDefaultValues();
       start.setJointGroupPositions("panda_arm", problem.start);
+      // Open the gripper: the goals reach around a can, and closed fingers would be inside it.
+      const double open = 0.04;
+      start.setJointPositions("panda_finger_joint1", &open);
+      start.setJointPositions("panda_finger_joint2", &open);
       start.update();
       arm.setStartState(start);
       const bool in_bounds = arm.setJointValueTarget(problem.goal);
