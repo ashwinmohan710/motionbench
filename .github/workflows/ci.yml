@@ -11,13 +11,13 @@ permissions:
 jobs:
   race:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
       - name: Plan every problem with four planners
-        timeout-minutes: 25
+        timeout-minutes: 35
         run: docker run --rm -v "$PWD:/ws" ros:jazzy bash /ws/ros/race_in_ros.sh
       - uses: actions/upload-artifact@v4
         with: { name: results, path: recordings/results.json }

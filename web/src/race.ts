@@ -10,7 +10,7 @@ export type Score = {
   fastest: number;
   shortest: number;
 };
-export type Overview = { budget: number; problems: { family: string; index: number; solved: number }[]; scoreboard: Score[] };
+export type Overview = { budget: number; problems: { family: string; index: number; solved: number; goal_clear: boolean }[]; scoreboard: Score[] };
 
 export const COLOURS: Record<string, string> = { RRTConnect: "#27e0c0", RRTstar: "#ffc93c", PRM: "#ff5d73", BKPIECE: "#6db3ff" };
 export const LABELS: Record<string, string> = { RRTConnect: "RRT-Connect", RRTstar: "RRT*", PRM: "PRM", BKPIECE: "BKPIECE" };

@@ -87,7 +87,7 @@ export function App() {
         ))}
         <select aria-label="Problem number" value={which.index} onChange={(e) => setWhich({ ...which, index: Number(e.target.value) })}>
           {siblings.map((p) => (
-            <option key={p.index} value={p.index}>{`Problem ${p.index} (${p.solved} of 4 solve it)`}</option>
+            <option key={p.index} value={p.index}>{`Problem ${p.index} (${p.goal_clear ? `${p.solved} of 4 solve it` : "goal blocked"})`}</option>
           ))}
         </select>
       </nav>
@@ -138,7 +138,7 @@ export function App() {
       {problem && <Curves runs={problem.runs} fractions={fractions} />}
       {overview && (
         <section>
-          <h2>All {overview.problems.length} problems</h2>
+          <h2>All {overview.problems.filter((p) => p.goal_clear).length} problems with a reachable goal</h2>
           <div className="table">
             <table>
               <thead>

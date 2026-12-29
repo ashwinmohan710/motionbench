@@ -13,10 +13,11 @@ PROBLEMS, RESULTS = results.load()
 
 @app.get("/api/overview")
 def overview() -> dict:
-    solved = {}
+    solved, clear = {}, {}
     for run in RESULTS["runs"]:
         key = f"{run['family']}/{run['index']}"
         solved[key] = solved.get(key, 0) + run["ok"]
+        clear[key] = run.get("goal_clear", True)
     return {
         "budget": RESULTS["budget"],
         "problems": [
@@ -27,7 +28,8 @@ def overview() -> dict:
             }
             for p in PROBLEMS
         ],
-        "scoreboard": results.scoreboard(RESULTS["runs"]),
+        # Problems whose goal pose touches the scene with this robot model are not the planners' failures.
+        "scoreboard": results.scoreboard([r for r in RESULTS["runs"] if r.get("goal_clear", True)]),
     }
 
 

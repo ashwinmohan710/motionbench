@@ -11,7 +11,9 @@
 #include <geometry_msgs/msg/pose.hpp>
 #include <moveit/move_group_interface/move_group_interface.hpp>
 #include <moveit/planning_scene_interface/planning_scene_interface.hpp>
+#include <moveit/robot_state/conversions.hpp>
 #include <moveit_msgs/msg/collision_object.hpp>
+#include <moveit_msgs/srv/get_state_validity.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <shape_msgs/msg/solid_primitive.hpp>
 
@@ -21,7 +23,8 @@ using moveit::planning_interface::PlanningSceneInterface;
 namespace {
 
 const std::vector<std::string> PLANNERS = {"RRTConnect", "RRTstar", "PRM", "BKPIECE"};
-constexpr double BUDGET_SECONDS = 3.0;
+constexpr double BUDGET_SECONDS = 5.0;
+constexpr double OPEN_FINGERS = 0.065;  // the opening the dataset was made with
 
 struct Problem {
   std::string family;
@@ -88,34 +91,67 @@ int main(int argc, char** argv) {
   arm.setPlanningTime(BUDGET_SECONDS);
   arm.setNumPlanningAttempts(1);
 
+  auto validity = node->create_client<moveit_msgs::srv::GetStateValidity>("check_state_validity");
+  validity->wait_for_service();
+  // Is this arm pose free of collisions in the scene as it stands? Also names what touches.
+  const auto check = [&](const moveit::core::RobotState& state, std::string* touching) {
+    auto request = std::make_shared<moveit_msgs::srv::GetStateValidity::Request>();
+    moveit::core::robotStateToRobotStateMsg(state, request->robot_state);
+    request->group_name = "panda_arm";
+    const auto response = validity->async_send_request(request).get();
+    if (touching && !response->contacts.empty())
+      *touching = response->contacts[0].contact_body_1 + " and " + response->contacts[0].contact_body_2;
+    return response->valid;
+  };
+
   out << "{\"budget\":" << BUDGET_SECONDS << ",\"runs\":[";
   bool first_run = true;
-  std::vector<std::string> present;
+  std::vector<moveit_msgs::msg::CollisionObject> present;
   for (const auto& problem : problems) {
-    if (!present.empty()) scene.removeCollisionObjects(present);
-    present.clear();
-    for (const auto& object : problem.objects) present.push_back(object.id);
-    scene.applyCollisionObjects(problem.objects);
+    // One synchronous change: take the last problem's objects out, then put this one's in.
+    auto changes = present;
+    for (auto& object : changes) object.operation = moveit_msgs::msg::CollisionObject::REMOVE;
+    changes.insert(changes.end(), problem.objects.begin(), problem.objects.end());
+    if (!scene.applyCollisionObjects(changes)) throw std::runtime_error("could not update the planning scene");
+    present = problem.objects;
+
+    moveit::core::RobotState state(arm.getRobotModel());
+    state.setToDefaultValues();
+    state.setJointPositions("panda_finger_joint1", &OPEN_FINGERS);
+    state.setJointPositions("panda_finger_joint2", &OPEN_FINGERS);
+    state.setJointGroupPositions("panda_arm", problem.goal);
+    state.update();
+    std::string touching;
+    const bool goal_clear = check(state, &touching);
+    if (!goal_clear)
+      RCLCPP_WARN(node->get_logger(), "%s %d goal collides: %s", problem.family.c_str(), problem.index, touching.c_str());
+    state.setJointGroupPositions("panda_arm", problem.start);
+    state.update();
 
     for (const auto& planner : PLANNERS) {
-      moveit::core::RobotState start(arm.getRobotModel());
-      start.setToDefaultValues();
-      start.setJointGroupPositions("panda_arm", problem.start);
-      // Open the gripper: the goals reach around a can, and closed fingers would be inside it.
-      const double open = 0.04;
-      start.setJointPositions("panda_finger_joint1", &open);
-      start.setJointPositions("panda_finger_joint2", &open);
-      start.update();
-      arm.setStartState(start);
-      const bool in_bounds = arm.setJointValueTarget(problem.goal);
+      arm.setStartState(state);
+      arm.setJointValueTarget(problem.goal);
       arm.setPlannerId(planner);
       MoveGroupInterface::Plan plan;
-      const auto code = arm.plan(plan);
-      const bool ok = code == moveit::core::MoveItErrorCode::SUCCESS;
+      bool ok = goal_clear && arm.plan(plan) == moveit::core::MoveItErrorCode::SUCCESS;
+
+      // Re-check every waypoint of a returned path against the scene.
+      moveit::core::RobotState waypoint(state);
+      if (ok) {
+        for (const auto& point : plan.trajectory.joint_trajectory.points) {
+          waypoint.setJointGroupPositions("panda_arm", point.positions);
+          waypoint.update();
+          if (!check(waypoint, nullptr)) {
+            ok = false;
+            RCLCPP_ERROR(node->get_logger(), "%s %d %s path collides", problem.family.c_str(), problem.index, planner.c_str());
+            break;
+          }
+        }
+      }
 
       out << (first_run ? "" : ",") << "\n{\"family\":\"" << problem.family << "\",\"index\":" << problem.index
-          << ",\"planner\":\"" << planner << "\",\"ok\":" << (ok ? "true" : "false") << ",\"code\":" << code.val
-          << ",\"goal_in_bounds\":" << (in_bounds ? "true" : "false") << ",\"seconds\":" << (ok ? plan.planning_time : 0.0)
+          << ",\"planner\":\"" << planner << "\",\"ok\":" << (ok ? "true" : "false")
+          << ",\"goal_clear\":" << (goal_clear ? "true" : "false") << ",\"seconds\":" << (ok ? plan.planning_time : 0.0)
           << ",\"points\":[";
       first_run = false;
       if (ok) {
