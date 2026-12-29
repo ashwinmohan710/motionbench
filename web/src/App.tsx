@@ -14,7 +14,7 @@ async function get<T>(url: string): Promise<T> {
 
 export function App() {
   const [overview, setOverview] = useState<Overview | null>(null);
-  const [which, setWhich] = useState({ family: "bookshelf_tall", index: 1 });
+  const [which, setWhich] = useState({ family: "bookshelf_tall", index: 4 });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [clock, setClock] = useState(0);
   const [playing, setPlaying] = useState(true);

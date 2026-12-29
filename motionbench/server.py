@@ -25,6 +25,7 @@ def overview() -> dict:
                 "family": p["family"],
                 "index": p["index"],
                 "solved": solved.get(f"{p['family']}/{p['index']}", 0),
+                "goal_clear": clear.get(f"{p['family']}/{p['index']}", True),
             }
             for p in PROBLEMS
         ],

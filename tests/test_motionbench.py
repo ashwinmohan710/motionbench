@@ -65,5 +65,6 @@ def test_every_recorded_path_runs_from_start_to_goal():
 def test_the_api_serves_a_problem_with_its_runs():
     board = client.get("/api/overview").json()
     assert len(board["problems"]) == len(json.loads((results.ROOT / "problems/problems.json").read_text()))
+    assert all(isinstance(p["goal_clear"], bool) for p in board["problems"])
     assert len(client.get("/api/problem/box/1").json()["runs"]) == 4
     assert client.get("/api/problem/box/999").status_code == 404

@@ -37,7 +37,7 @@ th, td { text-align: left; padding: 7px 14px 7px 0; border-bottom: 1px solid var
 thead th { color: var(--dim); font-weight: 400; font-size: 13px; }
 @media (max-width: 800px) {
   .view { height: 420px; }
-  .lanes { position: static; width: auto; grid-template-columns: 1fr 1fr; padding: 8px 12px 0; }
+  .lanes { position: static; width: auto; padding: 8px 12px 0; }
   .transport { flex-wrap: wrap; }
   .transport input { flex-basis: 100%; order: 3; }
   .curves { grid-template-columns: repeat(2, 1fr); }

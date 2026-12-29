@@ -1,0 +1,23 @@
+name: Race
+
+# Planning all 60 problems takes about 15 minutes, so this runs only when the planner or the problems change.
+on:
+  push:
+    branches: [main]
+    paths: ["ros/**", "problems/problems.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plan every problem with four planners
+        timeout-minutes: 35
+        run: docker run --rm -v "$PWD:/ws" ros:jazzy bash /ws/ros/race_in_ros.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: results, path: recordings/results.json }
