@@ -20,7 +20,12 @@ def generate_launch_description():
     # Name the four planners explicitly so the comparison does not depend on the package's defaults.
     planners = ["RRTConnect", "RRTstar", "PRM", "BKPIECE"]
     config["ompl"]["planner_configs"] = {name: {"type": f"geometric::{name}"} for name in planners}
-    config["ompl"]["panda_arm"] = {"planner_configs": planners, "longest_valid_segment_fraction": 0.005}
+    config["ompl"]["panda_arm"] = {
+        "planner_configs": planners,
+        "longest_valid_segment_fraction": 0.005,
+        # BKPIECE will not start without one.
+        "projection_evaluator": "joints(panda_joint1,panda_joint2)",
+    }
     move_group = Node(package="moveit_ros_move_group", executable="move_group", parameters=[config])
     race = Node(
         package="motion_bench",
@@ -29,4 +34,6 @@ def generate_launch_description():
         parameters=[config, {"problems": LaunchConfiguration("problems"), "out": LaunchConfiguration("out")}],
     )
     stop = RegisterEventHandler(OnProcessExit(target_action=race, on_exit=[EmitEvent(event=Shutdown())]))
-    return LaunchDescription([DeclareLaunchArgument("problems"), DeclareLaunchArgument("out"), move_group, race, stop])
+    return LaunchDescription(
+        [DeclareLaunchArgument("problems"), DeclareLaunchArgument("out"), move_group, race, stop]
+    )

@@ -20,11 +20,12 @@ SHAPES = {"box": 3, "cylinder": 2, "sphere": 1}
 
 
 def problem(family: str, index: int, scene: dict, request: dict) -> dict:
-    start = dict(zip(request["start_state"]["joint_state"]["name"], request["start_state"]["joint_state"]["position"]))
+    state = request["start_state"]["joint_state"]
+    start = dict(zip(state["name"], state["position"], strict=True))
     goal = {c["joint_name"]: c["position"] for c in request["goal_constraints"][0]["joint_constraints"]}
     objects = []
     for item in scene["world"]["collision_objects"]:
-        for shape, pose in zip(item["primitives"], item["primitive_poses"]):
+        for shape, pose in zip(item["primitives"], item["primitive_poses"], strict=True):
             objects.append(
                 {
                     "name": item["id"],
